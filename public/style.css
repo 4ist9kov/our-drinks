@@ -57,3 +57,10 @@ main{padding-bottom:8px}
   .sheet-close{top:12px!important;right:12px!important;width:42px!important;height:42px!important;line-height:42px!important}
   .sheet h2{font-size:24px;margin-right:54px}
 }
+
+/* Brand sheet spacing */
+.sheet .cat-row{margin:0 0 10px;padding:14px 12px}
+.sheet .cat-row + .cat-row{margin-top:0}
+.sheet .cat-actions{margin-left:8px}
+.sheet #addBrandBtn,.sheet #addCategoryBtn{margin-bottom:16px}
+.sheet .detail-desc{margin:10px 0 14px}

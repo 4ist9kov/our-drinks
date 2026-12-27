@@ -1,92 +1,620 @@
-const tg=window.Telegram&&window.Telegram.WebApp;
-if(tg){tg.ready();tg.expand();}
-const state={drinks:[],categories:[],selectedCategory:null,search:"",currentUser:null,rating:0};
-const $=s=>document.querySelector(s);
-const esc=v=>String(v||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const initData=()=>tg?tg.initData:"";
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+}
 
-async function api(action,extra={}){
-  const r=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json","X-Telegram-Init-Data":initData()},body:JSON.stringify(Object.assign({action:action},extra))});
-  const d=await r.json().catch(()=>({error:"Ошибка сервера"}));
-  if(!r.ok)throw new Error(d.error||"Ошибка");
-  return d;
-}
-function toast(m){const e=$("#toast");e.textContent=m;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2200)}
-function avg(d){if(!d.ratings||!d.ratings.length)return null;return d.ratings.reduce((a,r)=>a+r.rating,0)/d.ratings.length}
+const state = {
+  drinks: [],
+  categories: [],
+  selectedCategory: null,
+  search: "",
+  currentUser: null,
+  rating: 0
+};
 
-function renderCategories(){
-  const e=$("#categoryChips");
-  e.innerHTML='<button class="chip '+(state.selectedCategory===null?"active":"")+'" data-cat="">Все</button>'+
-    state.categories.map(c=>'<button class="chip '+(state.selectedCategory===c.id?"active":"")+'" data-cat="'+c.id+'">'+esc(c.name)+'</button>').join("");
-  e.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{state.selectedCategory=b.dataset.cat?Number(b.dataset.cat):null;renderAll()});
+function $(selector) {
+  return document.querySelector(selector);
 }
-function filtered(){const q=state.search.trim().toLowerCase();return state.drinks.filter(d=>(state.selectedCategory===null||d.category_id===state.selectedCategory)&&(!q||d.name.toLowerCase().includes(q)||(d.description||"").toLowerCase().includes(q)))}
-function renderDrinks(){
-  const list=filtered(),g=$("#drinkGrid");$("#emptyState").classList.toggle("hidden",list.length!==0);
-  g.innerHTML=list.map(d=>{const a=avg(d);const img=d.image_url?'<img class="drink-photo" src="'+esc(d.image_url)+'" alt="">':'<div class="drink-photo placeholder">🥤</div>';
-    return '<article class="drink-card" data-id="'+d.id+'">'+img+'<div class="drink-info"><div class="drink-name">'+esc(d.name)+'</div><div class="drink-meta"><span>'+esc(d.category_name||"Без категории")+'</span><span class="rating">'+(a===null?"—":"⭐ "+a.toFixed(1))+'</span></div></div></article>'}).join("");
-  g.querySelectorAll(".drink-card").forEach(c=>c.onclick=()=>openDrink(Number(c.dataset.id)));
-}
-function renderAll(){renderCategories();renderDrinks()}
-function openSheet(html){$("#sheetContent").innerHTML=html;$("#sheetBackdrop").classList.remove("hidden");requestAnimationFrame(()=>$("#sheet").classList.add("open"))}
-function closeSheet(){$("#sheet").classList.remove("open");setTimeout(()=>$("#sheetBackdrop").classList.add("hidden"),220)}
-$("#sheetBackdrop").onclick=closeSheet;
 
-function openDrink(id){
-  const d=state.drinks.find(x=>x.id===id);if(!d)return;const a=avg(d);const mine=(d.ratings||[]).find(r=>r.user_id===state.currentUser.id)?.rating;
-  openSheet((d.image_url?'<img class="sheet-img" src="'+esc(d.image_url)+'" alt="">':"")+
-    '<h2>'+esc(d.name)+'</h2><div class="detail-desc">'+esc(d.description||"Описание не добавлено.")+'</div>'+
-    '<div class="detail-row"><span>Категория</span><strong>'+esc(d.category_name||"Без категории")+'</strong></div>'+
-    (d.ratings||[]).map(r=>'<div class="detail-row"><span>👤 '+esc(r.first_name||r.username||"Пользователь")+'</span><strong class="rating">⭐ '+r.rating+'/10</strong></div>').join("")+
-    '<div class="detail-row"><span>Средняя оценка</span><strong class="rating">'+(a===null?"—":"⭐ "+a.toFixed(1)+"/10")+'</strong></div>'+
-    '<button class="btn" id="rateBtn">'+(mine?"Изменить мою оценку ("+mine+"/10)":"Поставить мою оценку")+'</button>'+
-    (state.currentUser.id===d.created_by?'<button class="btn secondary" id="editBtn">Редактировать</button><button class="btn danger" id="deleteBtn">Удалить напиток</button>':""));
-  $("#rateBtn").onclick=()=>openRating(d.id,mine||0);
-  $("#editBtn")?.addEventListener("click",()=>openDrinkForm(d));
-  $("#deleteBtn")?.addEventListener("click",async()=>{if(!confirm("Удалить напиток?"))return;try{await api("delete_drink",{id:d.id});closeSheet();await load();toast("Напиток удалён")}catch(e){toast(e.message)}});
-}
-function openRating(id,current){
-  state.rating=current;openSheet('<h2>Моя оценка</h2><p>От 1 до 10.</p><div class="stars">'+Array.from({length:10},(_,i)=>'<button class="star-btn '+(i<state.rating?"selected":"")+'" data-r="'+(i+1)+'">'+(i+1)+'</button>').join("")+'</div><button class="btn" id="saveRating">Сохранить</button>');
-  $(".stars").querySelectorAll("button").forEach(b=>b.onclick=()=>{state.rating=Number(b.dataset.r);$(".stars").querySelectorAll("button").forEach(x=>x.classList.toggle("selected",Number(x.dataset.r)<=state.rating))});
-  $("#saveRating").onclick=async()=>{try{await api("rate",{drink_id:id,rating:state.rating});closeSheet();await load();toast("Оценка сохранена")}catch(e){toast(e.message)}};
-}
-async function upload(file){
-  const fd=new FormData();fd.append("file",file);
-  const r=await fetch("/api/upload",{method:"POST",headers:{"X-Telegram-Init-Data":initData()},body:fd});const d=await r.json();if(!r.ok)throw new Error(d.error||"Ошибка фото");return d.url;
-}
-function openDrinkForm(existing){
-  state.rating=existing&&existing.ratings?(existing.ratings.find(r=>r.user_id===state.currentUser.id)?.rating||0):0;
-  openSheet('<h2>'+(existing?"Редактировать":"Добавить")+' напиток</h2><form class="form" id="drinkForm">'+
-    '<label>Фотография<input id="photo" type="file" accept="image/*" '+(existing&&existing.image_url?"":"required")+'></label>'+
-    '<label>Название<input id="name" required value="'+esc(existing?existing.name:"")+'"></label>'+
-    '<label>Описание<textarea id="description">'+esc(existing?existing.description:"")+'</textarea></label>'+
-    '<label>Категория<select id="category"><option value="">Без категории</option>'+state.categories.map(c=>'<option value="'+c.id+'" '+(existing&&existing.category_id===c.id?"selected":"")+'>'+esc(c.name)+'</option>').join("")+'</select></label>'+
-    '<label>Моя оценка</label><div class="stars">'+Array.from({length:10},(_,i)=>'<button type="button" class="star-btn '+(i<state.rating?"selected":"")+'" data-r="'+(i+1)+'">'+(i+1)+'</button>').join("")+'</div>'+
-    '<button class="btn" type="submit">'+(existing?"Сохранить":"Добавить")+'</button></form>');
-  $("#drinkForm").querySelectorAll(".star-btn").forEach(b=>b.onclick=()=>{state.rating=Number(b.dataset.r);$("#drinkForm").querySelectorAll(".star-btn").forEach(x=>x.classList.toggle("selected",Number(x.dataset.r)<=state.rating))});
-  $("#drinkForm").onsubmit=async e=>{e.preventDefault();try{let image_url=existing?existing.image_url:null;const f=$("#photo").files[0];if(f)image_url=await upload(f);const payload={id:existing&&existing.id,name:$("#name").value.trim(),description:$("#description").value.trim(),category_id:$("#category").value?Number($("#category").value):null,image_url:image_url};const d=await api(existing?"update_drink":"create_drink",payload);if(state.rating)await api("rate",{drink_id:d.id,rating:state.rating});closeSheet();await load();toast(existing?"Сохранено":"Напиток добавлен")}catch(err){toast(err.message)}}};
-}
-function openCategories(){
-  openSheet('<h2>Категории</h2><div id="catList">'+state.categories.map(c=>'<div class="cat-row"><span>🏷️ '+esc(c.name)+'</span><div class="cat-actions"><button class="small-btn" data-edit="'+c.id+'">Изм.</button><button class="small-btn" data-del="'+c.id+'">Удал.</button></div></div>').join("")+'</div><button class="btn" id="addCat">＋ Добавить категорию</button>');
-  $("#addCat").onclick=()=>categoryForm();
-  $("#catList").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>categoryForm(state.categories.find(c=>c.id===Number(b.dataset.edit))));
-  $("#catList").querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(!confirm("Удалить категорию?"))return;try{await api("delete_category",{id:Number(b.dataset.del)});await load();openCategories();toast("Категория удалена")}catch(e){toast(e.message)}});
-}
-function categoryForm(existing){
-  openSheet('<h2>'+(existing?"Изменить":"Новая")+' категория</h2><form class="form" id="catForm"><label>Название<input id="catName" required value="'+esc(existing?existing.name:"")+'"></label><button class="btn" type="submit">'+(existing?"Сохранить":"Создать")+'</button></form>');
-  $("#catForm").onsubmit=async e=>{e.preventDefault();try{await api(existing?"update_category":"create_category",{id:existing&&existing.id,name:$("#catName").value.trim()});await load();openCategories();toast("Готово")}catch(err){toast(err.message)}};
-}
-document.querySelectorAll(".nav-btn").forEach(function(b){
-  b.addEventListener("click",function(e){
-    e.preventDefault();
-    e.stopPropagation();
-    document.querySelectorAll(".nav-btn").forEach(function(x){x.classList.toggle("active",x===b)});
-    if(b.dataset.tab==="add"){openDrinkForm(null);return;}
-    if(b.dataset.tab==="categories"){openCategories();return;}
-    if(b.dataset.tab==="drinks"){closeSheet();return;}
+function esc(value) {
+  return String(value || "").replace(/[&<>"']/g, function (c) {
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
   });
-});
-$("#searchInput").addEventListener("input",function(e){state.search=e.target.value;renderDrinks()});
-$("#refreshBtn").addEventListener("click",load);
+}
 
+function initData() {
+  return tg ? tg.initData : "";
+}
+
+async function api(action, extra) {
+  const body = Object.assign({action: action}, extra || {});
+  const response = await fetch("/api", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Telegram-Init-Data": initData()
+    },
+    body: JSON.stringify(body)
+  });
+
+  const data = await response.json().catch(function () {
+    return {error: "Ошибка сервера"};
+  });
+
+  if (!response.ok) {
+    throw new Error(data.error || "Ошибка запроса");
+  }
+
+  return data;
+}
+
+function toast(message) {
+  const element = $("#toast");
+  if (!element) return;
+  element.textContent = message;
+  element.classList.add("show");
+  setTimeout(function () {
+    element.classList.remove("show");
+  }, 2200);
+}
+
+function averageRating(drink) {
+  if (!drink.ratings || drink.ratings.length === 0) return null;
+  let total = 0;
+  drink.ratings.forEach(function (item) {
+    total += item.rating;
+  });
+  return total / drink.ratings.length;
+}
+
+function renderCategories() {
+  const element = $("#categoryChips");
+  if (!element) return;
+
+  let html = '<button type="button" class="chip ' +
+    (state.selectedCategory === null ? "active" : "") +
+    '" data-cat="">Все</button>';
+
+  state.categories.forEach(function (category) {
+    html += '<button type="button" class="chip ' +
+      (state.selectedCategory === category.id ? "active" : "") +
+      '" data-cat="' + category.id + '">' +
+      esc(category.name) +
+      "</button>";
+  });
+
+  element.innerHTML = html;
+
+  element.querySelectorAll(".chip").forEach(function (button) {
+    button.addEventListener("click", function () {
+      state.selectedCategory = button.dataset.cat
+        ? Number(button.dataset.cat)
+        : null;
+      renderAll();
+    });
+  });
+}
+
+function filteredDrinks() {
+  const query = state.search.trim().toLowerCase();
+
+  return state.drinks.filter(function (drink) {
+    const categoryOk =
+      state.selectedCategory === null ||
+      drink.category_id === state.selectedCategory;
+
+    const searchOk =
+      !query ||
+      drink.name.toLowerCase().includes(query) ||
+      (drink.description || "").toLowerCase().includes(query);
+
+    return categoryOk && searchOk;
+  });
+}
+
+function renderDrinks() {
+  const grid = $("#drinkGrid");
+  if (!grid) return;
+
+  const drinks = filteredDrinks();
+
+  if (drinks.length === 0) {
+    grid.innerHTML = '<div class="loading">Здесь пока нет напитков</div>';
+    return;
+  }
+
+  let html = "";
+
+  drinks.forEach(function (drink) {
+    const average = averageRating(drink);
+
+    let image = '<div class="drink-photo placeholder">🥤</div>';
+    if (drink.image_url) {
+      image = '<img class="drink-photo" src="' +
+        esc(drink.image_url) +
+        '" alt="">';
+    }
+
+    html +=
+      '<article class="drink-card" data-id="' + drink.id + '">' +
+        image +
+        '<div class="drink-info">' +
+          '<div class="drink-name">' + esc(drink.name) + "</div>" +
+          '<div class="drink-meta">' +
+            '<span>' + esc(drink.category_name || "Без категории") + "</span>" +
+            '<span class="rating">' +
+              (average === null ? "—" : "⭐ " + average.toFixed(1)) +
+            "</span>" +
+          "</div>" +
+        "</div>" +
+      "</article>";
+  });
+
+  grid.innerHTML = html;
+
+  grid.querySelectorAll(".drink-card").forEach(function (card) {
+    card.addEventListener("click", function () {
+      openDrink(Number(card.dataset.id));
+    });
+  });
+}
+
+function renderAll() {
+  renderCategories();
+  renderDrinks();
+}
+
+function openSheet(html) {
+  const sheet = $("#sheet");
+  const backdrop = $("#sheetBackdrop");
+
+  if (!sheet || !backdrop) return;
+
+  $("#sheetContent").innerHTML = html;
+  backdrop.classList.remove("hidden");
+
+  requestAnimationFrame(function () {
+    sheet.classList.add("open");
+  });
+}
+
+function closeSheet() {
+  const sheet = $("#sheet");
+  const backdrop = $("#sheetBackdrop");
+
+  if (!sheet || !backdrop) return;
+
+  sheet.classList.remove("open");
+
+  setTimeout(function () {
+    backdrop.classList.add("hidden");
+  }, 220);
+}
+
+function openDrink(id) {
+  const drink = state.drinks.find(function (item) {
+    return item.id === id;
+  });
+
+  if (!drink) return;
+
+  const average = averageRating(drink);
+  const mine = (drink.ratings || []).find(function (rating) {
+    return rating.user_id === state.currentUser.id;
+  });
+
+  let html = "";
+
+  if (drink.image_url) {
+    html += '<img class="sheet-img" src="' + esc(drink.image_url) + '" alt="">';
+  }
+
+  html +=
+    "<h2>" + esc(drink.name) + "</h2>" +
+    '<div class="detail-desc">' +
+      esc(drink.description || "Описание не добавлено.") +
+    "</div>" +
+    '<div class="detail-row"><span>Категория</span><strong>' +
+      esc(drink.category_name || "Без категории") +
+    "</strong></div>";
+
+  (drink.ratings || []).forEach(function (rating) {
+    html +=
+      '<div class="detail-row">' +
+        "<span>👤 " +
+          esc(rating.first_name || rating.username || "Пользователь") +
+        "</span>" +
+        '<strong class="rating">⭐ ' + rating.rating + "/10</strong>" +
+      "</div>";
+  });
+
+  html +=
+    '<div class="detail-row"><span>Средняя оценка</span><strong class="rating">' +
+      (average === null ? "—" : "⭐ " + average.toFixed(1) + "/10") +
+    "</strong></div>" +
+    '<button type="button" class="btn" id="rateBtn">' +
+      (mine ? "Изменить мою оценку (" + mine.rating + "/10)" : "Поставить мою оценку") +
+    "</button>";
+
+  if (state.currentUser.id === drink.created_by) {
+    html +=
+      '<button type="button" class="btn secondary" id="editBtn">Редактировать</button>' +
+      '<button type="button" class="btn danger" id="deleteBtn">Удалить напиток</button>';
+  }
+
+  openSheet(html);
+
+  $("#rateBtn").addEventListener("click", function () {
+    openRating(drink.id, mine ? mine.rating : 0);
+  });
+
+  const editButton = $("#editBtn");
+  if (editButton) {
+    editButton.addEventListener("click", function () {
+      openDrinkForm(drink);
+    });
+  }
+
+  const deleteButton = $("#deleteBtn");
+  if (deleteButton) {
+    deleteButton.addEventListener("click", async function () {
+      if (!confirm("Удалить напиток?")) return;
+
+      try {
+        await api("delete_drink", {id: drink.id});
+        closeSheet();
+        await load();
+        toast("Напиток удалён");
+      } catch (error) {
+        toast(error.message);
+      }
+    });
+  }
+}
+
+function openRating(drinkId, currentRating) {
+  state.rating = currentRating || 0;
+
+  let stars = "";
+  for (let i = 1; i <= 10; i++) {
+    stars +=
+      '<button type="button" class="star-btn ' +
+      (i <= state.rating ? "selected" : "") +
+      '" data-rating="' + i + '">' + i + "</button>";
+  }
+
+  openSheet(
+    "<h2>Моя оценка</h2>" +
+    "<p>Поставьте оценку от 1 до 10.</p>" +
+    '<div class="stars">' + stars + "</div>" +
+    '<button type="button" class="btn" id="saveRating">Сохранить</button>'
+  );
+
+  $("#sheetContent").querySelectorAll(".star-btn").forEach(function (button) {
+    button.addEventListener("click", function () {
+      state.rating = Number(button.dataset.rating);
+
+      $("#sheetContent").querySelectorAll(".star-btn").forEach(function (item) {
+        item.classList.toggle(
+          "selected",
+          Number(item.dataset.rating) <= state.rating
+        );
+      });
+    });
+  });
+
+  $("#saveRating").addEventListener("click", async function () {
+    if (!state.rating) {
+      toast("Выберите оценку");
+      return;
+    }
+
+    try {
+      await api("rate", {
+        drink_id: drinkId,
+        rating: state.rating
+      });
+
+      closeSheet();
+      await load();
+      toast("Оценка сохранена");
+    } catch (error) {
+      toast(error.message);
+    }
+  });
+}
+
+async function upload(file) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch("/api/upload", {
+    method: "POST",
+    headers: {
+      "X-Telegram-Init-Data": initData()
+    },
+    body: formData
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || "Не удалось загрузить фото");
+  }
+
+  return data.url;
+}
+
+function openDrinkForm(existing) {
+  state.rating = 0;
+
+  if (existing && existing.ratings) {
+    const mine = existing.ratings.find(function (item) {
+      return item.user_id === state.currentUser.id;
+    });
+    if (mine) state.rating = mine.rating;
+  }
+
+  let options = '<option value="">Без категории</option>';
+
+  state.categories.forEach(function (category) {
+    options +=
+      '<option value="' + category.id + '"' +
+      (existing && existing.category_id === category.id ? " selected" : "") +
+      ">" + esc(category.name) + "</option>";
+  });
+
+  let stars = "";
+  for (let i = 1; i <= 10; i++) {
+    stars +=
+      '<button type="button" class="star-btn ' +
+      (i <= state.rating ? "selected" : "") +
+      '" data-rating="' + i + '">' + i + "</button>";
+  }
+
+  openSheet(
+    "<h2>" + (existing ? "Редактировать" : "Добавить") + " напиток</h2>" +
+    '<form class="form" id="drinkForm">' +
+      "<label>Фотография" +
+        '<input id="photo" type="file" accept="image/*"' +
+        (existing && existing.image_url ? "" : " required") +
+        ">" +
+      "</label>" +
+      "<label>Название" +
+        '<input id="name" required value="' +
+        esc(existing ? existing.name : "") + '">' +
+      "</label>" +
+      "<label>Описание" +
+        '<textarea id="description">' +
+        esc(existing ? existing.description : "") +
+        "</textarea>" +
+      "</label>" +
+      "<label>Категория" +
+        '<select id="category">' + options + "</select>" +
+      "</label>" +
+      "<label>Моя оценка</label>" +
+      '<div class="stars">' + stars + "</div>" +
+      '<button type="submit" class="btn">' +
+        (existing ? "Сохранить" : "Добавить напиток") +
+      "</button>" +
+    "</form>"
+  );
+
+  $("#drinkForm").querySelectorAll(".star-btn").forEach(function (button) {
+    button.addEventListener("click", function () {
+      state.rating = Number(button.dataset.rating);
+
+      $("#drinkForm").querySelectorAll(".star-btn").forEach(function (item) {
+        item.classList.toggle(
+          "selected",
+          Number(item.dataset.rating) <= state.rating
+        );
+      });
+    });
+  });
+
+  $("#drinkForm").addEventListener("submit", async function (event) {
+    event.preventDefault();
+
+    try {
+      let imageUrl = existing ? existing.image_url : null;
+      const file = $("#photo").files[0];
+
+      if (file) {
+        imageUrl = await upload(file);
+      }
+
+      const payload = {
+        id: existing ? existing.id : undefined,
+        name: $("#name").value.trim(),
+        description: $("#description").value.trim(),
+        category_id: $("#category").value
+          ? Number($("#category").value)
+          : null,
+        image_url: imageUrl
+      };
+
+      const drink = await api(
+        existing ? "update_drink" : "create_drink",
+        payload
+      );
+
+      if (state.rating) {
+        await api("rate", {
+          drink_id: drink.id,
+          rating: state.rating
+        });
+      }
+
+      closeSheet();
+      await load();
+      toast(existing ? "Изменения сохранены" : "Напиток добавлен");
+    } catch (error) {
+      toast(error.message);
+    }
+  });
+}
+
+function openCategories() {
+  let html = "<h2>Категории</h2>";
+
+  if (state.categories.length === 0) {
+    html += '<p class="detail-desc">Категорий пока нет.</p>';
+  }
+
+  state.categories.forEach(function (category) {
+    html +=
+      '<div class="cat-row">' +
+        "<span>🏷️ " + esc(category.name) + "</span>" +
+        '<div class="cat-actions">' +
+          '<button type="button" class="small-btn" data-edit="' +
+            category.id + '">Изм.</button>' +
+          '<button type="button" class="small-btn" data-delete="' +
+            category.id + '">Удал.</button>' +
+        "</div>" +
+      "</div>";
+  });
+
+  html +=
+    '<button type="button" class="btn" id="addCategoryBtn">' +
+      "＋ Добавить категорию" +
+    "</button>";
+
+  openSheet(html);
+
+  $("#addCategoryBtn").addEventListener("click", function () {
+    categoryForm(null);
+  });
+
+  $("#sheetContent").querySelectorAll("[data-edit]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      const category = state.categories.find(function (item) {
+        return item.id === Number(button.dataset.edit);
+      });
+      categoryForm(category);
+    });
+  });
+
+  $("#sheetContent").querySelectorAll("[data-delete]").forEach(function (button) {
+    button.addEventListener("click", async function () {
+      if (!confirm("Удалить категорию?")) return;
+
+      try {
+        await api("delete_category", {
+          id: Number(button.dataset.delete)
+        });
+
+        await load();
+        openCategories();
+        toast("Категория удалена");
+      } catch (error) {
+        toast(error.message);
+      }
+    });
+  });
+}
+
+function categoryForm(existing) {
+  openSheet(
+    "<h2>" + (existing ? "Изменить" : "Новая") + " категория</h2>" +
+    '<form class="form" id="categoryForm">' +
+      "<label>Название" +
+        '<input id="categoryName" required value="' +
+        esc(existing ? existing.name : "") + '">' +
+      "</label>" +
+      '<button type="submit" class="btn">' +
+        (existing ? "Сохранить" : "Создать") +
+      "</button>" +
+    "</form>"
+  );
+
+  $("#categoryForm").addEventListener("submit", async function (event) {
+    event.preventDefault();
+
+    try {
+      await api(
+        existing ? "update_category" : "create_category",
+        {
+          id: existing ? existing.id : undefined,
+          name: $("#categoryName").value.trim()
+        }
+      );
+
+      await load();
+      openCategories();
+      toast("Готово");
+    } catch (error) {
+      toast(error.message);
+    }
+  });
+}
+
+window.openCategories = openCategories;
+window.openDrinkForm = openDrinkForm;
+window.closeSheet = closeSheet;
+
+function setupNavigation() {
+  document.querySelectorAll(".nav-btn").forEach(function (button) {
+    button.addEventListener("click", function () {
+      document.querySelectorAll(".nav-btn").forEach(function (item) {
+        item.classList.remove("active");
+      });
+
+      button.classList.add("active");
+
+      if (button.dataset.tab === "categories") {
+        openCategories();
+      } else if (button.dataset.tab === "add") {
+        openDrinkForm(null);
+      } else {
+        closeSheet();
+      }
+    });
+  });
+
+  const search = $("#searchInput");
+  if (search) {
+    search.addEventListener("input", function () {
+      state.search = search.value;
+      renderDrinks();
+    });
+  }
+
+  const refresh = $("#refreshBtn");
+  if (refresh) {
+    refresh.addEventListener("click", load);
+  }
+
+  const backdrop = $("#sheetBackdrop");
+  if (backdrop) {
+    backdrop.addEventListener("click", closeSheet);
+  }
+}
+
+async function load() {
+  const grid = $("#drinkGrid");
+  if (grid) {
+    grid.innerHTML = '<div class="loading">Загрузка...</div>';
+  }
+
+  try {
+    const data = await api("bootstrap");
+
+    state.currentUser = data.user;
+    state.categories = data.categories || [];
+    state.drinks = data.drinks || [];
+
+    renderAll();
+  } catch (error) {
+    if (grid) {
+      grid.innerHTML =
+        '<div class="loading">Ошибка: ' +
+        esc(error.message) +
+        "</div>";
+    }
+  }
+}
+
+setupNavigation();
 load();

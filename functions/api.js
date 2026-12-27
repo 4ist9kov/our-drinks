@@ -17,7 +17,7 @@ async function verifyTelegram(initData,botToken){
 }
 function json(d,s=200){return new Response(JSON.stringify(d),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}})}
 async function sb(env,path,opts){
-  const r=await fetch(env.SUPABASE_URL.replace(/\\/$/,"")+"/rest/v1/"+path,Object.assign({},opts,{headers:Object.assign({"apikey":env.SUPABASE_SERVICE_ROLE_KEY,"Authorization":"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"},opts&&opts.headers||{})}));
+  const r=await fetch(env.SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/"+path,Object.assign({},opts,{headers:Object.assign({"apikey":env.SUPABASE_SERVICE_ROLE_KEY,"Authorization":"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"},opts&&opts.headers||{})}));
   const t=await r.text();let d;try{d=JSON.parse(t)}catch{d=t}if(!r.ok)throw new Error(typeof d==="string"?d:(d.message||d.hint||"Supabase error"));return d;
 }
 function allowed(env,id){return (env.ALLOWED_USER_IDS||"").split(",").map(x=>x.trim()).includes(String(id))}
@@ -46,8 +46,8 @@ async function handle(req,env){
 async function upload(req,env){
   await auth(req,env);const f=await req.formData(),file=f.get("file");if(!file||!file.arrayBuffer)throw new Error("Файл не найден");if(file.size>8*1024*1024)throw new Error("Фото больше 8 MB");if(!(file.type||"").startsWith("image/"))throw new Error("Только изображения");
   const ext=(file.type.split("/")[1]||"jpg").replace(/[^a-z0-9]/gi,""),path=Date.now()+"."+ext;
-  const r=await fetch(env.SUPABASE_URL.replace(/\\/$/,"")+"/storage/v1/object/"+env.SUPABASE_BUCKET+"/"+path,{method:"POST",headers:{"Authorization":"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"apikey":env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":file.type,"x-upsert":"true"},body:await file.arrayBuffer()});
+  const r=await fetch(env.SUPABASE_URL.replace(/\/$/,"")+"/storage/v1/object/"+env.SUPABASE_BUCKET+"/"+path,{method:"POST",headers:{"Authorization":"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"apikey":env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":file.type,"x-upsert":"true"},body:await file.arrayBuffer()});
   if(!r.ok)throw new Error(await r.text());
-  return json({url:env.SUPABASE_URL.replace(/\\/$/,"")+"/storage/v1/object/public/"+env.SUPABASE_BUCKET+"/"+path});
+  return json({url:env.SUPABASE_URL.replace(/\/$/,"")+"/storage/v1/object/public/"+env.SUPABASE_BUCKET+"/"+path});
 }
 export async function onRequestPost({request,env}){try{const u=new URL(request.url);if(u.pathname==="/api/upload")return await upload(request,env);return await handle(request,env)}catch(e){return json({error:e.message||"Ошибка"},400)}}

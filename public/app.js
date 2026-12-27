@@ -607,10 +607,26 @@ async function load() {
 
     renderAll();
   } catch (error) {
+    let details = "";
+    try {
+      const debugResponse = await fetch("/debug", {
+        headers: {"X-Telegram-Init-Data": initData()}
+      });
+      const debug = await debugResponse.json();
+      details =
+        "<br><br><small>" +
+        "initData: " + (debug.has_init_data ? "есть" : "НЕТ") + "<br>" +
+        "hash: " + (debug.has_hash ? "есть" : "НЕТ") + "<br>" +
+        "signature: " + (debug.has_signature ? "есть" : "нет") + "<br>" +
+        "user ID: " + (debug.user_id || "нет") + "<br>" +
+        "проверка с signature: " + (debug.valid_with_signature ? "OK" : "нет") + "<br>" +
+        "проверка без signature: " + (debug.valid_without_signature ? "OK" : "нет") +
+        "</small>";
+    } catch (debugError) {}
     if (grid) {
       grid.innerHTML =
         '<div class="loading">Ошибка: ' +
-        esc(error.message) +
+        esc(error.message) + details +
         "</div>";
     }
   }

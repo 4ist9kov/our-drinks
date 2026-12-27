@@ -18,3 +18,26 @@ button,input,textarea,select{font:inherit}button{border:0}#app{min-height:100vh;
 .top-rating{font-size:15px;font-weight:750;color:#d79500;white-space:nowrap}
 
 .sheet-close{position:sticky;top:0;float:right;z-index:5;width:40px;height:40px;margin:0 -2px 6px 8px;border-radius:50%;background:var(--bg);color:var(--text);font-size:28px;line-height:36px;text-align:center;box-shadow:0 1px 5px rgba(0,0,0,.12)}
+
+/* Mobile UX */
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+input,textarea,select{font-size:16px!important;touch-action:manipulation}
+button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#app{padding-bottom:88px}
+main{padding-bottom:8px}
+.search-wrap{margin-top:10px}
+.sheet{max-height:92vh;padding:8px 16px calc(18px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+.sheet-handle{margin-bottom:10px}
+.sheet-close{position:sticky;top:0;float:right;width:42px;height:42px;margin:-2px 0 4px 8px;z-index:10}
+.sheet h2{font-size:25px;line-height:1.08;padding-right:48px;margin:6px 0 14px}
+.form{gap:9px}
+.form label{font-size:14px;line-height:1.2}
+.form input,.form textarea,.form select{min-height:50px;padding:13px 14px}
+.form textarea{min-height:110px}
+.form .btn{min-height:52px;font-size:16px}
+.stars{gap:5px}
+.star-btn{min-height:48px;font-size:15px}
+.cat-row{min-height:52px}
+.bottom-nav{padding-top:7px;padding-bottom:calc(7px + env(safe-area-inset-bottom))}
+.nav-btn{min-height:48px}

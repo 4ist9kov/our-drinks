@@ -2,6 +2,11 @@ name = "our-drinks"
 main = "worker.js"
 compatibility_date = "2026-12-27"
 
+[vars]
+SUPABASE_URL = "https://elytlrmqywaxekvpvanf.supabase.co"
+SUPABASE_BUCKET = "drink-images"
+ALLOWED_USER_IDS = "1814164851,5361012729"
+
 [assets]
 directory = "./public"
 binding = "ASSETS"

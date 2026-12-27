@@ -9,7 +9,7 @@ async function verifyTelegram(initData,botToken){
   if(!hash||!date)throw new Error("Некорректные данные Telegram");
   if(Math.abs(Date.now()/1000-date)>86400)throw new Error("Сессия устарела");
   p.delete("hash");
-  const check=[...p.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[0]+"="+x[1]).join("\\n");
+  const check=[...p.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[0]+"="+x[1]).join("\n");
   const secret=await hmac(new TextEncoder().encode(botToken),"WebAppData");
   const calc=await hmac(secret,check),given=hexBytes(hash);if(calc.length!==given.length)throw new Error("Неверная подпись");
   let diff=0;for(let i=0;i<calc.length;i++)diff|=calc[i]^given[i];if(diff)throw new Error("Неверная подпись");

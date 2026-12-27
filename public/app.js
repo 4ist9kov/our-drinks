@@ -182,9 +182,7 @@ function renderTop(personId) {
     personId = state.currentUser.id;
   }
 
-  let switchHtml =
-    '<div class="top-title">🏆 Рейтинг напитков</div>' +
-    '<div class="top-switch">';
+  let switchHtml = '<div class="top-switch">';
 
   users.forEach(function (user) {
     switchHtml +=

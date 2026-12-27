@@ -261,8 +261,12 @@ function openSheet(html) {
 
   if (!sheet || !backdrop) return;
 
-  $("#sheetContent").innerHTML = html;
+  $("#sheetContent").innerHTML =
+    '<button type="button" class="sheet-close" id="sheetCloseBtn" aria-label="Закрыть">×</button>' +
+    html;
   backdrop.classList.remove("hidden");
+  const closeButton = $("#sheetCloseBtn");
+  if (closeButton) closeButton.addEventListener("click", closeSheet);
 
   requestAnimationFrame(function () {
     sheet.classList.add("open");

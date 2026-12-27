@@ -21,3 +21,10 @@ create index if not exists drinks_brand_id_idx on public.drinks(brand_id);
 
 grant select, insert, update, delete on table public.brands to anon, authenticated, service_role;
 grant usage, select on sequence public.brands_id_seq to anon, authenticated, service_role;
+
+
+-- Link each brand to a category
+alter table public.brands
+add column if not exists category_id bigint references public.categories(id) on delete set null;
+
+create index if not exists brands_category_id_idx on public.brands(category_id);

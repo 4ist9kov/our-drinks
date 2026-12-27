@@ -509,6 +509,38 @@ function openDrinkForm(existing) {
     openBrands();
   });
 
+  $("#brand").addEventListener("change", function () {
+    const selected = state.brands.find(function (brand) {
+      return Number(brand.id) === Number($("#brand").value);
+    });
+    const nameInput = $("#name");
+    if (!selected || !nameInput) return;
+
+    const oldBrand = existing && existing.brand_id
+      ? state.brands.find(function (brand) {
+          return Number(brand.id) === Number(existing.brand_id);
+        })
+      : null;
+
+    let currentName = nameInput.value.trim();
+    if (oldBrand) {
+      const oldPrefix = oldBrand.name.trim();
+      if (currentName.toLowerCase().startsWith(oldPrefix.toLowerCase())) {
+        currentName = currentName.slice(oldPrefix.length).trim();
+      }
+    }
+
+    const newPrefix = selected.name.trim();
+    if (!currentName || currentName.toLowerCase() === newPrefix.toLowerCase()) {
+      nameInput.value = newPrefix + " ";
+    } else {
+      nameInput.value = newPrefix + " " + currentName;
+    }
+
+    nameInput.focus();
+    nameInput.setSelectionRange(nameInput.value.length, nameInput.value.length);
+  });
+
   $("#drinkForm").querySelectorAll(".star-btn").forEach(function (button) {
     button.addEventListener("click", function () {
       state.rating = Number(button.dataset.rating);

@@ -473,6 +473,16 @@ function openDrinkForm(existing) {
         esc(existing ? existing.description : "") +
         "</textarea>" +
       "</label>" +
+      "<label>Бренд" +
+        '<select id="brand"><option value="">Без бренда</option>' +
+        state.brands.map(function (brand) {
+          return '<option value="' + brand.id + '"' +
+            (existing && existing.brand_id === brand.id ? " selected" : "") +
+            ">" + esc(brand.name) + "</option>";
+        }).join("") +
+        "</select>" +
+      "</label>" +
+      '<button type="button" class="btn secondary" id="manageBrandsBtn">🏷️ Управление брендами</button>' +
       "<label>Категория" +
         '<select id="category">' + options + "</select>" +
       "</label>" +
@@ -483,6 +493,10 @@ function openDrinkForm(existing) {
       "</button>" +
     "</form>"
   );
+
+  $("#manageBrandsBtn").addEventListener("click", function () {
+    openBrands();
+  });
 
   $("#drinkForm").querySelectorAll(".star-btn").forEach(function (button) {
     button.addEventListener("click", function () {
@@ -520,6 +534,9 @@ function openDrinkForm(existing) {
         category_id: $("#category").value
           ? Number($("#category").value)
           : null,
+        brand_id: $("#brand").value
+          ? Number($("#brand").value)
+          : null,
         image_url: imageUrl
       };
 
@@ -542,6 +559,74 @@ function openDrinkForm(existing) {
       toast(error.message);
       submitButton.disabled = false;
       submitButton.textContent = existing ? "Сохранить" : "Добавить напиток";
+    }
+  });
+}
+
+function openBrands() {
+  let html = "<h2>Бренды</h2>";
+  if (state.brands.length === 0) html += '<p class="detail-desc">Брендов пока нет.</p>';
+
+  state.brands.forEach(function (brand) {
+    html += '<div class="cat-row"><span>🏷️ ' + esc(brand.name) + '</span>' +
+      '<div class="cat-actions">' +
+      '<button type="button" class="small-btn" data-brand-edit="' + brand.id + '">Изм.</button>' +
+      '<button type="button" class="small-btn" data-brand-delete="' + brand.id + '">Удал.</button>' +
+      "</div></div>";
+  });
+
+  html += '<button type="button" class="btn" id="addBrandBtn">＋ Добавить бренд</button>';
+  openSheet(html);
+
+  $("#addBrandBtn").addEventListener("click", function () { brandForm(null); });
+
+  $("#sheetContent").querySelectorAll("[data-brand-edit]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      const brand = state.brands.find(function (item) {
+        return item.id === Number(button.dataset.brandEdit);
+      });
+      brandForm(brand);
+    });
+  });
+
+  $("#sheetContent").querySelectorAll("[data-brand-delete]").forEach(function (button) {
+    button.addEventListener("click", async function () {
+      if (!confirm("Удалить бренд? Напитки останутся, но будут без бренда.")) return;
+      try {
+        await api("delete_brand", {id: Number(button.dataset.brandDelete)});
+        await load();
+        openBrands();
+        toast("Бренд удалён");
+      } catch (error) {
+        toast(error.message);
+      }
+    });
+  });
+}
+
+function brandForm(existing) {
+  openSheet(
+    "<h2>" + (existing ? "Изменить" : "Новый") + " бренд</h2>" +
+    '<form class="form" id="brandForm">' +
+      "<label>Название" +
+      '<input id="brandName" required value="' + esc(existing ? existing.name : "") + '">' +
+      "</label>" +
+      '<button type="submit" class="btn">' + (existing ? "Сохранить" : "Создать") + "</button>" +
+    "</form>"
+  );
+
+  $("#brandForm").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    try {
+      await api(existing ? "update_brand" : "create_brand", {
+        id: existing ? existing.id : undefined,
+        name: $("#brandName").value.trim()
+      });
+      await load();
+      openBrands();
+      toast("Готово");
+    } catch (error) {
+      toast(error.message);
     }
   });
 }
@@ -641,6 +726,7 @@ function categoryForm(existing) {
 }
 
 window.openCategories = openCategories;
+window.openBrands = openBrands;
 window.openDrinkForm = openDrinkForm;
 window.closeSheet = closeSheet;
 

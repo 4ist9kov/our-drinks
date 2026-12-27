@@ -183,7 +183,7 @@ function renderTop(personId) {
   }
 
   let switchHtml =
-    '<div class="top-title">🏆 Рейтинг напитков по оценкам</div>' +
+    '<div class="top-title">🏆 Рейтинг напитков</div>' +
     '<div class="top-switch">';
 
   users.forEach(function (user) {

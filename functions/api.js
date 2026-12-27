@@ -25,20 +25,24 @@ async function auth(req,env){const u=await verifyTelegram(req.headers.get("X-Tel
 async function bootstrap(user,env){
   await sb(env,"users",{method:"POST",headers:{"Prefer":"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id:user.id,username:user.username||null,first_name:user.first_name||null})});
   const categories=await sb(env,"categories?select=*&order=name.asc");
+  const brands=await sb(env,"brands?select=*&order=name.asc");
   const drinks=await sb(env,"drinks?select=*&order=created_at.desc");
   const ratings=await sb(env,"ratings?select=*");
   const users=await sb(env,"users?select=id,username,first_name");
-  const um=new Map(users.map(x=>[String(x.id),x])),cm=new Map(categories.map(x=>[x.id,x]));
-  return {user,categories,drinks:drinks.map(d=>Object.assign({},d,{category_name:cm.get(d.category_id)?.name||null,ratings:ratings.filter(r=>r.drink_id===d.id).map(r=>Object.assign({},r,{username:um.get(String(r.user_id))?.username||null,first_name:um.get(String(r.user_id))?.first_name||null}))}))};
+  const um=new Map(users.map(x=>[String(x.id),x])),cm=new Map(categories.map(x=>[x.id,x])),bm=new Map(brands.map(x=>[x.id,x]));
+  return {user,categories,brands,drinks:drinks.map(d=>Object.assign({},d,{category_name:cm.get(d.category_id)?.name||null,brand_name:bm.get(d.brand_id)?.name||null,ratings:ratings.filter(r=>r.drink_id===d.id).map(r=>Object.assign({},r,{username:um.get(String(r.user_id))?.username||null,first_name:um.get(String(r.user_id))?.first_name||null}))}))};
 }
 async function handle(req,env){
   const user=await auth(req,env),b=await req.json();
   if(b.action==="bootstrap")return json(await bootstrap(user,env));
+  if(b.action==="create_brand"){const name=String(b.name||"").trim();if(!name)throw new Error("Введите название бренда");return json((await sb(env,"brands",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify({name})}))[0])}
+  if(b.action==="update_brand"){const name=String(b.name||"").trim();if(!name)throw new Error("Введите название бренда");return json((await sb(env,"brands?id=eq."+Number(b.id),{method:"PATCH",headers:{"Prefer":"return=representation"},body:JSON.stringify({name})}))[0])}
+  if(b.action==="delete_brand")return json(await sb(env,"brands?id=eq."+Number(b.id),{method:"DELETE"}));
   if(b.action==="create_category"){const name=String(b.name||"").trim();if(!name)throw new Error("Введите название");return json((await sb(env,"categories",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify({name})}))[0])}
   if(b.action==="update_category"){const name=String(b.name||"").trim();if(!name)throw new Error("Введите название");return json((await sb(env,"categories?id=eq."+Number(b.id),{method:"PATCH",headers:{"Prefer":"return=representation"},body:JSON.stringify({name})}))[0])}
   if(b.action==="delete_category")return json(await sb(env,"categories?id=eq."+Number(b.id),{method:"DELETE"}));
-  if(b.action==="create_drink"){const name=String(b.name||"").trim();if(!name)throw new Error("Введите название");return json((await sb(env,"drinks",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify({name:name,description:b.description||null,image_url:b.image_url||null,category_id:b.category_id||null,created_by:user.id})}))[0])}
-  if(b.action==="update_drink"){const old=(await sb(env,"drinks?id=eq."+Number(b.id)+"&select=created_by"))[0];if(!old||Number(old.created_by)!==Number(user.id))throw new Error("Изменять можно только свои напитки");return json((await sb(env,"drinks?id=eq."+Number(b.id),{method:"PATCH",headers:{"Prefer":"return=representation"},body:JSON.stringify({name:String(b.name||"").trim(),description:b.description||null,image_url:b.image_url||null,category_id:b.category_id||null})}))[0])}
+  if(b.action==="create_drink"){const name=String(b.name||"").trim();if(!name)throw new Error("Введите название");return json((await sb(env,"drinks",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify({name:name,description:b.description||null,image_url:b.image_url||null,category_id:b.category_id||null,brand_id:b.brand_id||null,created_by:user.id})}))[0])}
+  if(b.action==="update_drink"){const old=(await sb(env,"drinks?id=eq."+Number(b.id)+"&select=created_by"))[0];if(!old||Number(old.created_by)!==Number(user.id))throw new Error("Изменять можно только свои напитки");return json((await sb(env,"drinks?id=eq."+Number(b.id),{method:"PATCH",headers:{"Prefer":"return=representation"},body:JSON.stringify({name:String(b.name||"").trim(),description:b.description||null,image_url:b.image_url||null,category_id:b.category_id||null,brand_id:b.brand_id||null})}))[0])}
   if(b.action==="delete_drink"){const old=(await sb(env,"drinks?id=eq."+Number(b.id)+"&select=created_by"))[0];if(!old||Number(old.created_by)!==Number(user.id))throw new Error("Удалять можно только свои напитки");return json(await sb(env,"drinks?id=eq."+Number(b.id),{method:"DELETE"}))}
   if(b.action==="rate"){const rating=Number(b.rating);if(!Number.isInteger(rating)||rating<1||rating>10)throw new Error("Оценка должна быть от 1 до 10");return json((await sb(env,"ratings",{method:"POST",headers:{"Prefer":"resolution=merge-duplicates,return=representation"},body:JSON.stringify({drink_id:Number(b.drink_id),user_id:user.id,rating:rating})}))[0])}
   throw new Error("Неизвестное действие");

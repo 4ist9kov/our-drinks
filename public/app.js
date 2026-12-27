@@ -417,6 +417,11 @@ function openDrinkForm(existing) {
   $("#drinkForm").addEventListener("submit", async function (event) {
     event.preventDefault();
 
+    const submitButton = $("#drinkForm button[type=\"submit\"]");
+    if (submitButton.disabled) return;
+    submitButton.disabled = true;
+    submitButton.textContent = existing ? "Сохранение..." : "Добавление...";
+
     try {
       let imageUrl = existing ? existing.image_url : null;
       const file = $("#photo").files[0];
@@ -452,6 +457,8 @@ function openDrinkForm(existing) {
       toast(existing ? "Изменения сохранены" : "Напиток добавлен");
     } catch (error) {
       toast(error.message);
+      submitButton.disabled = false;
+      submitButton.textContent = existing ? "Сохранить" : "Добавить напиток";
     }
   });
 }

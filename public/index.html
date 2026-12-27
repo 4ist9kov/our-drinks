@@ -21,14 +21,14 @@
       <div id="emptyState" class="empty hidden"><div class="empty-icon">🥤</div><h2>Пока пусто</h2><p>Добавьте первый напиток.</p></div>
     </main>
     <nav class="bottom-nav">
-      <button class="nav-btn active" data-tab="drinks"><span>🥤</span><small>Напитки</small></button>
-      <button class="nav-btn" data-tab="categories"><span>🏷️</span><small>Категории</small></button>
-      <button class="nav-btn" data-tab="add"><span>＋</span><small>Добавить</small></button>
+      <button type="button" class="nav-btn active" data-tab="drinks" onclick="window.__nav && window.__nav('drinks')"><span>🥤</span><small>Напитки</small></button>
+      <button type="button" class="nav-btn" data-tab="categories" onclick="window.__nav && window.__nav('categories')"><span>🏷️</span><small>Категории</small></button>
+      <button type="button" class="nav-btn" data-tab="add" onclick="window.__nav && window.__nav('add')"><span>＋</span><small>Добавить</small></button>
     </nav>
   </div>
   <div id="sheetBackdrop" class="backdrop hidden"></div>
   <section id="sheet" class="sheet"><div class="sheet-handle"></div><div id="sheetContent"></div></section>
   <div id="toast" class="toast"></div>
-  <script src="/app.js"></script>
+  <script>window.__nav=function(tab){if(tab==='categories'&&typeof window.openCategories==='function'){window.openCategories();return;}if(tab==='add'&&typeof window.openDrinkForm==='function'){window.openDrinkForm(null);return;}if(tab==='drinks'&&typeof window.closeSheet==='function'){window.closeSheet();return;}if(!window.__appReloaded){window.__appReloaded=true;var s=document.createElement('script');s.src='/app.js?v=3';s.onload=function(){window.__nav(tab)};document.body.appendChild(s);}};</script><script src="/app.js?v=3"></script>
 </body>
 </html>

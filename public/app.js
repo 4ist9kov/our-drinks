@@ -76,7 +76,17 @@ function categoryForm(existing){
   openSheet('<h2>'+(existing?"Изменить":"Новая")+' категория</h2><form class="form" id="catForm"><label>Название<input id="catName" required value="'+esc(existing?existing.name:"")+'"></label><button class="btn" type="submit">'+(existing?"Сохранить":"Создать")+'</button></form>');
   $("#catForm").onsubmit=async e=>{e.preventDefault();try{await api(existing?"update_category":"create_category",{id:existing&&existing.id,name:$("#catName").value.trim()});await load();openCategories();toast("Готово")}catch(err){toast(err.message)}};
 }
-document.querySelectorAll(".nav-btn").forEach(b=>b.onclick=()=>{document.querySelectorAll(".nav-btn").forEach(x=>x.classList.toggle("active",x===b));if(b.dataset.tab==="add")openDrinkForm();if(b.dataset.tab==="categories")openCategories();if(b.dataset.tab==="drinks")closeSheet()});
-$("#searchInput").oninput=e=>{state.search=e.target.value;renderDrinks()};$("#refreshBtn").onclick=load;
-async function load(){ $("#drinkGrid").innerHTML='<div class="loading">Загрузка...</div>';try{const d=await api("bootstrap");state.currentUser=d.user;state.categories=d.categories;state.drinks=d.drinks;renderAll()}catch(e){$("#drinkGrid").innerHTML='<div class="loading">Ошибка: '+esc(e.message)+'</div>'}}
+document.querySelectorAll(".nav-btn").forEach(function(b){
+  b.addEventListener("click",function(e){
+    e.preventDefault();
+    e.stopPropagation();
+    document.querySelectorAll(".nav-btn").forEach(function(x){x.classList.toggle("active",x===b)});
+    if(b.dataset.tab==="add"){openDrinkForm(null);return;}
+    if(b.dataset.tab==="categories"){openCategories();return;}
+    if(b.dataset.tab==="drinks"){closeSheet();return;}
+  });
+});
+$("#searchInput").addEventListener("input",function(e){state.search=e.target.value;renderDrinks()});
+$("#refreshBtn").addEventListener("click",load);
+
 load();

@@ -41,3 +41,16 @@ main{padding-bottom:8px}
 .cat-row{min-height:52px}
 .bottom-nav{padding-top:7px;padding-bottom:calc(7px + env(safe-area-inset-bottom))}
 .nav-btn{min-height:48px}
+
+@media (max-width:600px){
+  .topbar{padding:14px 16px 8px}
+  h1{font-size:28px}
+  .drink-grid{grid-template-columns:1fr;gap:10px;padding:0 12px}
+  .drink-photo{aspect-ratio:16/10}
+  .sheet{max-height:94vh}
+  .form input,.form select{min-height:52px}
+  .form textarea{min-height:105px}
+  .form .btn{min-height:54px}
+  .star-btn{min-height:46px}
+  .nav-btn{min-height:48px}
+}

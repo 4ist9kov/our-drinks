@@ -440,6 +440,23 @@ async function upload(file) {
   return data.url;
 }
 
+function brandOptions(categoryId, selectedBrandId) {
+  let html = '<option value="">Без бренда</option>';
+  if (!categoryId) return html;
+
+  state.brands
+    .filter(function (brand) {
+      return !brand.category_id || Number(brand.category_id) === Number(categoryId);
+    })
+    .forEach(function (brand) {
+      html += '<option value="' + brand.id + '"' +
+        (selectedBrandId && Number(selectedBrandId) === Number(brand.id) ? " selected" : "") +
+        ">" + esc(brand.name) + "</option>";
+    });
+
+  return html;
+}
+
 function openDrinkForm(existing) {
   state.rating = 0;
 
@@ -475,6 +492,15 @@ function openDrinkForm(existing) {
         (existing && existing.image_url ? "" : " required") +
         ">" +
       "</label>" +
+      "<label>Категория" +
+        '<select id="category">' + options + "</select>" +
+      "</label>" +
+      "<label>Бренд" +
+        '<select id="brand" ' + (!existing || !existing.category_id ? "disabled" : "") + '>' +
+        brandOptions(existing ? existing.category_id : null, existing ? existing.brand_id : null) +
+        "</select>" +
+      "</label>" +
+      '<button type="button" class="btn secondary" id="manageBrandsBtn">🏷️ Управление брендами</button>' +
       "<label>Название" +
         '<input id="name" required value="' +
         esc(existing ? existing.name : "") + '">' +
@@ -483,19 +509,6 @@ function openDrinkForm(existing) {
         '<textarea id="description">' +
         esc(existing ? existing.description : "") +
         "</textarea>" +
-      "</label>" +
-      "<label>Бренд" +
-        '<select id="brand"><option value="">Без бренда</option>' +
-        state.brands.map(function (brand) {
-          return '<option value="' + brand.id + '"' +
-            (existing && existing.brand_id === brand.id ? " selected" : "") +
-            ">" + esc(brand.name) + "</option>";
-        }).join("") +
-        "</select>" +
-      "</label>" +
-      '<button type="button" class="btn secondary" id="manageBrandsBtn">🏷️ Управление брендами</button>' +
-      "<label>Категория" +
-        '<select id="category">' + options + "</select>" +
       "</label>" +
       "<label>Моя оценка</label>" +
       '<div class="stars">' + stars + "</div>" +
@@ -507,6 +520,19 @@ function openDrinkForm(existing) {
 
   $("#manageBrandsBtn").addEventListener("click", function () {
     openBrands();
+  });
+
+  $("#category").addEventListener("change", function () {
+    const categoryId = $("#category").value;
+    const brandSelect = $("#brand");
+    const previousBrand = brandSelect.value;
+
+    brandSelect.innerHTML = brandOptions(categoryId, previousBrand);
+    brandSelect.disabled = !categoryId;
+
+    if (!categoryId) {
+      brandSelect.value = "";
+    }
   });
 
   $("#brand").addEventListener("change", function () {
@@ -608,20 +634,51 @@ function openDrinkForm(existing) {
 
 function openBrands() {
   let html = "<h2>Бренды</h2>";
-  if (state.brands.length === 0) html += '<p class="detail-desc">Брендов пока нет.</p>';
+  html += '<button type="button" class="btn" id="addBrandBtn">＋ Добавить бренд</button>';
 
-  state.brands.forEach(function (brand) {
-    html += '<div class="cat-row"><span>🏷️ ' + esc(brand.name) + '</span>' +
-      '<div class="cat-actions">' +
-      '<button type="button" class="small-btn" data-brand-edit="' + brand.id + '">Изм.</button>' +
-      '<button type="button" class="small-btn" data-brand-delete="' + brand.id + '">Удал.</button>' +
-      "</div></div>";
+  state.categories.forEach(function (category) {
+    const brands = state.brands.filter(function (brand) {
+      return Number(brand.category_id) === Number(category.id);
+    });
+
+    html += '<div class="brand-group"><div class="brand-group-title">' +
+      esc(category.name) + '</div>';
+
+    if (brands.length === 0) {
+      html += '<div class="detail-desc">Брендов пока нет</div>';
+    } else {
+      brands.forEach(function (brand) {
+        html += '<div class="cat-row"><span>🏷️ ' + esc(brand.name) + '</span>' +
+          '<div class="cat-actions">' +
+          '<button type="button" class="small-btn" data-brand-edit="' + brand.id + '">Изм.</button>' +
+          '<button type="button" class="small-btn" data-brand-delete="' + brand.id + '">Удал.</button>' +
+          "</div></div>";
+      });
+    }
+    html += "</div>";
   });
 
-  html += '<button type="button" class="btn" id="addBrandBtn">＋ Добавить бренд</button>';
+  const uncategorized = state.brands.filter(function (brand) {
+    return !brand.category_id;
+  });
+
+  if (uncategorized.length) {
+    html += '<div class="brand-group"><div class="brand-group-title">Без категории</div>';
+    uncategorized.forEach(function (brand) {
+      html += '<div class="cat-row"><span>🏷️ ' + esc(brand.name) + '</span>' +
+        '<div class="cat-actions">' +
+        '<button type="button" class="small-btn" data-brand-edit="' + brand.id + '">Изм.</button>' +
+        '<button type="button" class="small-btn" data-brand-delete="' + brand.id + '">Удал.</button>' +
+        "</div></div>";
+    });
+    html += "</div>";
+  }
+
   openSheet(html);
 
-  $("#addBrandBtn").addEventListener("click", function () { brandForm(null); });
+  $("#addBrandBtn").addEventListener("click", function () {
+    brandForm(null);
+  });
 
   $("#sheetContent").querySelectorAll("[data-brand-edit]").forEach(function (button) {
     button.addEventListener("click", function () {
@@ -648,13 +705,25 @@ function openBrands() {
 }
 
 function brandForm(existing) {
+  let options = '<option value="">Без категории</option>';
+  state.categories.forEach(function (category) {
+    options += '<option value="' + category.id + '"' +
+      (existing && Number(existing.category_id) === Number(category.id) ? " selected" : "") +
+      ">" + esc(category.name) + "</option>";
+  });
+
   openSheet(
     "<h2>" + (existing ? "Изменить" : "Новый") + " бренд</h2>" +
     '<form class="form" id="brandForm">' +
+      "<label>Категория" +
+        '<select id="brandCategory" required>' + options + "</select>" +
+      "</label>" +
       "<label>Название" +
       '<input id="brandName" required value="' + esc(existing ? existing.name : "") + '">' +
       "</label>" +
-      '<button type="submit" class="btn">' + (existing ? "Сохранить" : "Создать") + "</button>" +
+      '<button type="submit" class="btn">' +
+        (existing ? "Сохранить" : "Создать") +
+      "</button>" +
     "</form>"
   );
 
@@ -663,7 +732,8 @@ function brandForm(existing) {
     try {
       await api(existing ? "update_brand" : "create_brand", {
         id: existing ? existing.id : undefined,
-        name: $("#brandName").value.trim()
+        name: $("#brandName").value.trim(),
+        category_id: $("#brandCategory").value ? Number($("#brandCategory").value) : null
       });
       await load();
       openBrands();
@@ -785,6 +855,8 @@ function setupNavigation() {
       if (button.dataset.tab === "top") {
         closeSheet();
         renderTop();
+      } else if (button.dataset.tab === "brands") {
+        openBrands();
       } else if (button.dataset.tab === "categories") {
         openCategories();
       } else if (button.dataset.tab === "add") {

@@ -7,6 +7,7 @@ if (tg) {
 const state = {
   drinks: [],
   categories: [],
+  brands: [],
   selectedCategory: null,
   search: "",
   currentUser: null,
@@ -159,6 +160,88 @@ function renderDrinks() {
     });
   });
 }
+
+function renderTop(personId) {
+  const grid = $("#drinkGrid");
+  const chips = $("#categoryChips");
+  if (!grid || !chips) return;
+
+  const users = [];
+  state.drinks.forEach(function (drink) {
+    (drink.ratings || []).forEach(function (rating) {
+      if (!users.some(function (u) { return u.id === rating.user_id; })) {
+        users.push({
+          id: rating.user_id,
+          name: rating.first_name || rating.username || "Пользователь"
+        });
+      }
+    });
+  });
+
+  if (!personId && state.currentUser) {
+    personId = state.currentUser.id;
+  }
+
+  let switchHtml = '<div class="top-title">🏆 Рейтинг напитков по оценкам</div><div class="top-switch">';
+  users.forEach(function (user) {
+    switchHtml += '<button type="button" class="' +
+      (Number(personId) === Number(user.id) ? "active" : "") +
+      '" data-top-user="' + user.id + '">' + esc(user.name) + "</button>";
+  });
+  switchHtml += "</div>";
+  chips.innerHTML = switchHtml;
+
+  chips.querySelectorAll("[data-top-user]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      renderTop(Number(button.dataset.topUser));
+    });
+  });
+
+  const ranked = state.drinks.map(function (drink) {
+    const rating = (drink.ratings || []).find(function (item) {
+      return Number(item.user_id) === Number(personId);
+    });
+    return {drink: drink, rating: rating ? rating.rating : null};
+  }).filter(function (item) {
+    return item.rating !== null;
+  }).sort(function (a, b) {
+    return b.rating - a.rating;
+  });
+
+  if (ranked.length === 0) {
+    grid.innerHTML = '<div class="loading">У этого пользователя пока нет оценок</div>';
+    return;
+  }
+
+  let html = "";
+  ranked.forEach(function (item, index) {
+    const drink = item.drink;
+    const image = drink.image_url
+      ? '<img class="drink-photo" src="' + esc(drink.image_url) + '" alt="">'
+      : '<div class="drink-photo placeholder">🥤</div>';
+
+    html += '<article class="drink-card top-card" data-id="' + drink.id + '">' +
+      '<div class="rank-badge">#' + (index + 1) + "</div>" +
+      image +
+      '<div class="drink-info">' +
+        '<div class="drink-name">' + esc(drink.name) + "</div>" +
+        '<div class="drink-meta"><span>' + esc(drink.brand_name || drink.category_name || "Без категории") +
+        '</span><span class="rating">⭐ ' + item.rating + "/10</span></div>" +
+      "</div></article>";
+  });
+
+  grid.innerHTML = html;
+  grid.querySelectorAll(".drink-card").forEach(function (card) {
+    card.addEventListener("click", function () {
+      openDrink(Number(card.dataset.id));
+    });
+  });
+}
+
+window.openTop = function () {
+  closeSheet();
+  renderTop();
+};
 
 function renderAll() {
   renderCategories();
@@ -570,12 +653,16 @@ function setupNavigation() {
 
       button.classList.add("active");
 
-      if (button.dataset.tab === "categories") {
+      if (button.dataset.tab === "top") {
+        closeSheet();
+        renderTop();
+      } else if (button.dataset.tab === "categories") {
         openCategories();
       } else if (button.dataset.tab === "add") {
         openDrinkForm(null);
       } else {
         closeSheet();
+        renderAll();
       }
     });
   });
@@ -610,6 +697,7 @@ async function load() {
 
     state.currentUser = data.user;
     state.categories = data.categories || [];
+    state.brands = data.brands || [];
     state.drinks = data.drinks || [];
 
     renderAll();

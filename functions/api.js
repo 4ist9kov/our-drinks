@@ -35,8 +35,8 @@ async function bootstrap(user,env){
 async function handle(req,env){
   const user=await auth(req,env),b=await req.json();
   if(b.action==="bootstrap")return json(await bootstrap(user,env));
-  if(b.action==="create_brand"){const name=String(b.name||"").trim();if(!name)throw new Error("Введите название бренда");return json((await sb(env,"brands",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify({name})}))[0])}
-  if(b.action==="update_brand"){const name=String(b.name||"").trim();if(!name)throw new Error("Введите название бренда");return json((await sb(env,"brands?id=eq."+Number(b.id),{method:"PATCH",headers:{"Prefer":"return=representation"},body:JSON.stringify({name})}))[0])}
+  if(b.action==="create_brand"){const name=String(b.name||"").trim();if(!name)throw new Error("Введите название бренда");return json((await sb(env,"brands",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify({name,category_id:b.category_id||null})}))[0])}
+  if(b.action==="update_brand"){const name=String(b.name||"").trim();if(!name)throw new Error("Введите название бренда");return json((await sb(env,"brands?id=eq."+Number(b.id),{method:"PATCH",headers:{"Prefer":"return=representation"},body:JSON.stringify({name,category_id:b.category_id||null})}))[0])}
   if(b.action==="delete_brand")return json(await sb(env,"brands?id=eq."+Number(b.id),{method:"DELETE"}));
   if(b.action==="create_category"){const name=String(b.name||"").trim();if(!name)throw new Error("Введите название");return json((await sb(env,"categories",{method:"POST",headers:{"Prefer":"return=representation"},body:JSON.stringify({name})}))[0])}
   if(b.action==="update_category"){const name=String(b.name||"").trim();if(!name)throw new Error("Введите название");return json((await sb(env,"categories?id=eq."+Number(b.id),{method:"PATCH",headers:{"Prefer":"return=representation"},body:JSON.stringify({name})}))[0])}
